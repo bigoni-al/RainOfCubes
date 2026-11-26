@@ -1,75 +1,60 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.Pool;
+using System;
 
-public class Spawner : MonoBehaviour
+public abstract class Spawner<T> : MonoBehaviour where T : DynamicObject
 {
-    [SerializeField] private Transform _spawner;
-    [SerializeField] private Cube _cubePrefab;
-    [SerializeField] private float _delay = 1f;
-    [SerializeField] private int _poolCapacity = 20;
-    [SerializeField] private int _poolMaxSize = 20;
+    [SerializeField] protected T Prefab;
+    [SerializeField] protected int PoolCapacity = 20;
+    [SerializeField] protected int PoolMaxSize = 20;
 
-    private float _shiftPositionX = 10f;
-    private float _shiftPositionZ = 10f;
-    private WaitForSecondsRealtime _wait;
-    private ObjectPool<Cube> _pool;
+    protected ObjectPool<T> Pool;
 
-    private void Awake()
+    private int _countSpawnedObject = 0;
+    private int _countCreatedObject = 0;
+    private int _countActiveObject = 0;
+
+    public event Action<int> ObjectSpawned;
+    public event Action<int> ObjectCreated;
+    public event Action<int> ActiveObjectsChanged;
+
+    protected virtual void Awake()
     {
-        _pool = new ObjectPool<Cube>(
-            createFunc: () => Instantiate(_cubePrefab),
+        Pool = new ObjectPool<T>(
+            createFunc: Create,
             actionOnGet: (obj) => ActionOnGet(obj),
             actionOnRelease: (obj) => ActionOnRelease(obj),
             actionOnDestroy: (obj) => Destroy(obj),
             collectionCheck: true,
-            defaultCapacity: _poolCapacity,
-            maxSize: _poolMaxSize);
-
-        _wait = new WaitForSecondsRealtime(_delay);
+            defaultCapacity: PoolCapacity,
+            maxSize: PoolMaxSize);
     }
 
-    private void Start()
+    protected virtual T Create() 
     {
-        StartCoroutine(CreateCubes());
+        T obj = Instantiate(Prefab);
+        ++_countCreatedObject;
+        ObjectCreated?.Invoke(_countCreatedObject);
+
+        return obj;
     }
 
-    private void ActionOnGet(Cube obj)
+    protected virtual void ActionOnGet(T obj) 
     {
-        obj.transform.position = GetStartPosition();
-        obj.gameObject.SetActive(true);
-        obj.LifeExpired += ReturnToPool;
+        ++_countSpawnedObject;
+        ObjectSpawned?.Invoke(_countSpawnedObject);
+        ++_countActiveObject;
+        ActiveObjectsChanged?.Invoke(_countActiveObject);
     }
 
-    private void ActionOnRelease(Cube obj)
+    protected virtual void ActionOnRelease(T obj) 
     {
-        obj.ResetState();
-        obj.gameObject.SetActive(false);
-        obj.LifeExpired -= ReturnToPool;
+        --_countActiveObject;
+        ActiveObjectsChanged?.Invoke(_countActiveObject);
     }
 
-    private Vector3 GetStartPosition()
+    protected virtual void ReturnToPool(T obj) 
     {
-        Vector3 newPosition = new(
-            Random.Range(_spawner.transform.position.x - _shiftPositionX, _spawner.transform.position.x + _shiftPositionX),
-            _spawner.transform.position.y,
-            Random.Range(_spawner.transform.position.z - _shiftPositionZ, _spawner.transform.position.z + _shiftPositionZ));
-
-        return newPosition;
-    }
-
-    private IEnumerator CreateCubes()
-    {
-        while (true)
-        {
-            yield return _wait;
-
-            _pool.Get();
-        }
-    }
-
-    private void ReturnToPool(Cube cube)
-    {
-        _pool.Release(cube);
+        Pool.Release(obj);
     }
 }

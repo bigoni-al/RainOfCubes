@@ -6,26 +6,23 @@ using System;
 [RequireComponent(typeof(MeshRenderer))]
 [RequireComponent(typeof(BoxCollider))]
 [RequireComponent(typeof(Rigidbody))]
-public class Cube : MonoBehaviour
+public class Cube : DynamicObject
 {
     [SerializeField] private Cube _cube;
 
     private Transform _transform;
-    private Renderer _renderer;
     private Rigidbody _rigidbody;
     private Color _defaulColor = Color.blue;
-    private float _timeLifeMin = 2f;
-    private float _timeLifeMax = 5f;
     private bool _haveDefaulColor = true;
 
     public event Action<Cube> LifeExpired;
 
-    private void Awake()
+    protected override void Awake()
     {
+        base.Awake();
         _transform = GetComponent<Transform>();
-        _renderer = GetComponent<Renderer>();
         _rigidbody = GetComponent<Rigidbody>();
-        _renderer.material.color = _defaulColor;
+        Renderer.material.color = _defaulColor;
     }
 
     private void OnCollisionEnter(Collision collision)
@@ -39,7 +36,7 @@ public class Cube : MonoBehaviour
 
     public void ResetState()
     {
-        _renderer.material.color = _defaulColor;
+        Renderer.material.color = _defaulColor;
         _haveDefaulColor = true;
         _rigidbody.angularVelocity = Vector3.zero;
         _rigidbody.velocity = Vector3.zero;
@@ -48,15 +45,15 @@ public class Cube : MonoBehaviour
 
     private void ChangeColor()
     {
-        _renderer.material.color = UnityEngine.Random.ColorHSV();
+        Renderer.material.color = UnityEngine.Random.ColorHSV();
         _haveDefaulColor = false;
     }
 
     private IEnumerator ComputeTimeLife()
     {
-        float timeLife = UnityEngine.Random.Range(_timeLifeMin, _timeLifeMax);
+        SetTimeLife();
 
-        yield return new WaitForSecondsRealtime(timeLife);
+        yield return new WaitForSecondsRealtime(TimeLife);
 
         LifeExpired?.Invoke(_cube);
     }
